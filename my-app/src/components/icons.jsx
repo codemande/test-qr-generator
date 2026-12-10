@@ -47,6 +47,24 @@ export function CopyIcon() {
   );
 }
 
+export function FileIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
+export function ShareIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 15V4M8 8l4-4 4 4" />
+      <path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2" />
+    </svg>
+  );
+}
+
 export function UploadIcon() {
   return (
     <svg {...iconProps}>

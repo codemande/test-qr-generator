@@ -1112,11 +1112,15 @@ select {
   gap: 8px;
 }
 
+/* Two columns; an odd last button (e.g. no Share support) spans the full row */
 .actions-row {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.actions-row > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .status-area {

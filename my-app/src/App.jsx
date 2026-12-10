@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import QRCodeStyling from "qr-code-styling";
 import "./App.css";
 
@@ -9,12 +9,21 @@ import LogoPicker from "./components/LogoPicker.jsx";
 import QrPreview from "./components/QrPreview.jsx";
 import TypePicker from "./components/TypePicker.jsx";
 import PayloadForm from "./components/PayloadForm.jsx";
-import { AlertIcon, CopyIcon, DownloadIcon, ResetIcon, ServerIcon } from "./components/icons.jsx";
+import {
+  AlertIcon,
+  CopyIcon,
+  DownloadIcon,
+  FileIcon,
+  ResetIcon,
+  ServerIcon,
+  ShareIcon,
+} from "./components/icons.jsx";
 
 import { fieldId, initialValues, QR_TYPE_MAP, QR_TYPES, resolvePayload } from "./lib/qrTypes.js";
 import { capacityError } from "./lib/payloads.js";
 import { scanWarning } from "./lib/color.js";
 import { fetchServerPng, saveBlob, WAKING_MESSAGE_DELAY_MS } from "./lib/api.js";
+import { buildQrPdf, canShareFiles, defaultPaper } from "./lib/exporters.js";
 import {
   buildQrOptions,
   COLOR_PRESETS,
@@ -32,6 +41,12 @@ const canCopyImage =
   "ClipboardItem" in window &&
   Boolean(navigator.clipboard?.write);
 
+// Only offer Share where the browser can share an image file (mostly phones, Safari, Edge)
+const canShare = canShareFiles();
+const PAPER = defaultPaper();
+const PAPER_LABEL = PAPER === "letter" ? "Letter" : "A4";
+const PDF_IMAGE_SIZE = 1536;
+
 function App() {
   const ids = useId();
 
@@ -42,9 +57,11 @@ function App() {
   const [style, setStyle] = useState(DEFAULT_STYLE);
   const [logoName, setLogoName] = useState("");
   const [exportSize, setExportSize] = useState(1024);
-  const [busy, setBusy] = useState(null); // "png" | "svg" | "copy" | "server" | null
+  const [busy, setBusy] = useState(null); // "png" | "svg" | "pdf" | "copy" | "share" | "server" | null
   const [waking, setWaking] = useState(false);
   const [notice, setNotice] = useState(null); // { tone: "success" | "error", text }
+  // Last PNG rendered for sharing, so a retry after a lost tap permission is instant
+  const shareCache = useRef({ key: "", file: null });
 
   const type = QR_TYPE_MAP[typeId];
   const typeValues = values[typeId];
@@ -110,14 +127,74 @@ function App() {
     }
   };
 
+  // PNG of the current design at the chosen export size
+  const renderPng = async () => {
+    const raw = await exportInstance("canvas").getRawData("png");
+    return new Blob([raw], { type: "image/png" });
+  };
+
+  const handlePdf = async () => {
+    if (busy || !requireValid()) return;
+    setBusy("pdf");
+    setNotice(null);
+    try {
+      // A fixed 1536 px image: about 325 dpi at the printed 12 cm size, whatever the export size
+      const options = buildQrOptions({ data, style, size: PDF_IMAGE_SIZE, type: "canvas" });
+      const raw = await new QRCodeStyling(options).getRawData("png");
+      const pdf = await buildQrPdf({
+        png: new Blob([raw], { type: "image/png" }),
+        paper: PAPER,
+        title: `${type.label} QR code`,
+        detail: pdfDetail,
+        docTitle: fileName,
+      });
+      saveBlob(pdf, `${fileName}.pdf`);
+      setNotice({ tone: "success", text: `Downloaded print-ready PDF (${PAPER_LABEL}).` });
+    } catch (err) {
+      console.error(err);
+      setNotice({ tone: "error", text: "The PDF could not be created. Please try again." });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleShare = async () => {
+    if (busy || !requireValid()) return;
+    setBusy("share");
+    setNotice(null);
+    const key = JSON.stringify([data, style, exportSize]);
+    try {
+      if (shareCache.current.key !== key) {
+        const png = await renderPng();
+        shareCache.current = { key, file: new File([png], `${fileName}.png`, { type: "image/png" }) };
+      }
+      const { file } = shareCache.current;
+      const shareData = { files: [file], title: `${type.label} QR code` };
+      if (!navigator.canShare(shareData)) throw new Error("unsupported");
+      await navigator.share(shareData);
+      setNotice({ tone: "success", text: "QR code shared." });
+    } catch (err) {
+      if (err?.name === "AbortError") return; // the visitor closed the share sheet
+      console.error(err);
+      setNotice({
+        tone: "error",
+        text:
+          err?.name === "NotAllowedError"
+            ? "Your browser needs another tap to share. Press Share again."
+            : "Sharing isn't available here. Use Download instead.",
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleCopy = async () => {
     if (busy || !requireValid()) return;
     setBusy("copy");
     setNotice(null);
     try {
-      const qr = exportInstance("canvas");
       // Pass a promise so Safari keeps the user-gesture permission while the PNG renders
-      const blob = qr.getRawData("png").then((b) => new Blob([b], { type: "image/png" }));
+      const blob = renderPng();
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       setNotice({ tone: "success", text: "QR code copied to the clipboard." });
     } catch (err) {
@@ -154,6 +231,14 @@ function App() {
     setLogoName("");
     setNotice(null);
   };
+
+  // Printed under the QR in the PDF. Never includes secrets such as Wi-Fi passwords.
+  const pdfDetail =
+    typeId === "url"
+      ? data
+      : typeId === "wifi" && typeValues.ssid
+        ? `Network: ${typeValues.ssid}`
+        : "";
 
   const year = new Date().getFullYear();
   const previewLabel = !isValid
@@ -304,6 +389,17 @@ function App() {
                     <DownloadIcon />
                     {busy === "svg" ? "Preparing…" : "SVG"}
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handlePdf}
+                    disabled={busy !== null}
+                    aria-busy={busy === "pdf"}
+                    aria-label={busy === "pdf" ? undefined : `Download PDF, ${PAPER_LABEL} page`}
+                  >
+                    <FileIcon />
+                    {busy === "pdf" ? "Preparing…" : "PDF"}
+                  </button>
                   {canCopyImage && (
                     <button
                       type="button"
@@ -314,6 +410,18 @@ function App() {
                     >
                       <CopyIcon />
                       {busy === "copy" ? "Copying…" : "Copy"}
+                    </button>
+                  )}
+                  {canShare && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={handleShare}
+                      disabled={busy !== null}
+                      aria-busy={busy === "share"}
+                    >
+                      <ShareIcon />
+                      {busy === "share" ? "Opening…" : "Share"}
                     </button>
                   )}
                 </div>
