@@ -9,6 +9,8 @@ import LogoPicker from "./components/LogoPicker.jsx";
 import QrPreview from "./components/QrPreview.jsx";
 import TypePicker from "./components/TypePicker.jsx";
 import PayloadForm from "./components/PayloadForm.jsx";
+import HistoryPanel from "./components/HistoryPanel.jsx";
+import useHistory from "./hooks/useHistory.js";
 import {
   AlertIcon,
   CopyIcon,
@@ -21,6 +23,7 @@ import {
 
 import { fieldId, initialValues, QR_TYPE_MAP, QR_TYPES, resolvePayload } from "./lib/qrTypes.js";
 import { capacityError } from "./lib/payloads.js";
+import { entryLabel } from "./lib/history.js";
 import { scanWarning } from "./lib/color.js";
 import { API_URL, fetchServerPng, saveBlob, WAKING_MESSAGE_DELAY_MS } from "./lib/api.js";
 import { wakeServer } from "./lib/warmup.js";
@@ -79,6 +82,9 @@ function App() {
     return () => controller.abort();
   }, []);
   const [notice, setNotice] = useState(null); // { tone: "success" | "error", text }
+  const history = useHistory();
+  // Field to focus once a restored design has rendered: { typeId, name }
+  const [focusRequest, setFocusRequest] = useState(null);
   // Last PNG rendered for sharing, so a retry after a lost tap permission is instant
   const shareCache = useRef({ key: "", file: null });
 
@@ -138,6 +144,7 @@ function App() {
       const qr = exportInstance(extension === "svg" ? "svg" : "canvas");
       await qr.download({ name: fileName, extension });
       setNotice({ tone: "success", text: `Downloaded ${extension.toUpperCase()} (${exportSize} × ${exportSize}).` });
+      rememberCurrent();
     } catch (err) {
       console.error(err);
       setNotice({ tone: "error", text: "The download failed. Please try again." });
@@ -169,6 +176,7 @@ function App() {
       });
       saveBlob(pdf, `${fileName}.pdf`);
       setNotice({ tone: "success", text: `Downloaded print-ready PDF (${PAPER_LABEL}).` });
+      rememberCurrent();
     } catch (err) {
       console.error(err);
       setNotice({ tone: "error", text: "The PDF could not be created. Please try again." });
@@ -192,6 +200,7 @@ function App() {
       if (!navigator.canShare(shareData)) throw new Error("unsupported");
       await navigator.share(shareData);
       setNotice({ tone: "success", text: "QR code shared." });
+      rememberCurrent();
     } catch (err) {
       if (err?.name === "AbortError") return; // the visitor closed the share sheet
       console.error(err);
@@ -216,6 +225,7 @@ function App() {
       const blob = renderPng();
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       setNotice({ tone: "success", text: "QR code copied to the clipboard." });
+      rememberCurrent();
     } catch (err) {
       console.error(err);
       setNotice({ tone: "error", text: "Your browser blocked copying. Use Download instead." });
@@ -237,6 +247,7 @@ function App() {
       saveBlob(blob, `${fileName}-plain.png`);
       setServerStatus("ready");
       setNotice({ tone: "success", text: "Downloaded plain PNG from the API." });
+      rememberCurrent();
     } catch (err) {
       setNotice({ tone: "error", text: err.message });
     } finally {
@@ -245,6 +256,46 @@ function App() {
       setBusy(null);
     }
   };
+
+  // Recent history: saved after every successful export, or with "Save current"
+  const rememberCurrent = () => history.remember({ typeId, values: typeValues, style });
+  const saveCurrent = () => requireValid() && rememberCurrent();
+
+  const restoreEntry = (entry) => {
+    const target = QR_TYPE_MAP[entry.typeId];
+    const current = values[entry.typeId];
+    const restored = { ...target.defaults, ...entry.values };
+    // Passwords are never saved; keep the one already typed for the same network
+    if (entry.secretOmitted && current.ssid === restored.ssid) restored.password = current.password;
+    const needsPassword = entry.secretOmitted && !restored.password;
+    const logoMissing = entry.hasLogo && !style.logo;
+
+    setTypeId(entry.typeId);
+    setValues((all) => ({ ...all, [entry.typeId]: restored }));
+    setTouched((t) => ({ ...t, [entry.typeId]: {} }));
+    setAttempted((a) => ({ ...a, [entry.typeId]: false }));
+    // Keep the current logo only if the saved design had one
+    setStyle((s) => ({ ...DEFAULT_STYLE, ...entry.style, logo: entry.hasLogo ? s.logo : "" }));
+    if (!entry.hasLogo) setLogoName("");
+    setNotice({
+      tone: "success",
+      text: [
+        `Restored ${entryLabel(entry)}.`,
+        needsPassword && "Enter the Wi-Fi password to finish.",
+        logoMissing && "Logos aren't saved, so add yours again.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    });
+    setFocusRequest({ typeId: entry.typeId, name: needsPassword ? "password" : target.fields[0].name });
+  };
+
+  // Move focus (and the page) to the restored form once it has rendered
+  useEffect(() => {
+    if (!focusRequest) return;
+    document.getElementById(fieldId(ids, focusRequest.typeId, focusRequest.name))?.focus();
+    setFocusRequest(null);
+  }, [focusRequest, ids]);
 
   const resetStyle = () => {
     setStyle(DEFAULT_STYLE);
@@ -648,6 +699,17 @@ function App() {
                 </div>
               </div>
             </details>
+          </div>
+
+          <div className="area-history">
+            <HistoryPanel
+              items={history.items}
+              problem={history.problem}
+              onSave={saveCurrent}
+              onRestore={restoreEntry}
+              onRemove={history.remove}
+              onClear={history.clear}
+            />
           </div>
         </div>
       </main>

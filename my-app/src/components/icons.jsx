@@ -243,3 +243,28 @@ const TYPE_PATHS = {
 export function TypeIcon({ kind }) {
   return <svg {...iconProps}>{TYPE_PATHS[kind]}</svg>;
 }
+
+export function HistoryIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5" />
+      <path d="M3.5 4v4.5H8M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
+export function TrashIcon() {
+  return (
+    <svg {...iconProps} width={18} height={18}>
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+    </svg>
+  );
+}
+
+export function BookmarkIcon() {
+  return (
+    <svg {...iconProps} width={16} height={16}>
+      <path d="M6 3h12v18l-6-4.5L6 21V3Z" />
+    </svg>
+  );
+}
