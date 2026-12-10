@@ -986,6 +986,52 @@ select {
   text-underline-offset: 3px;
 }
 
+/* API button with the backend's wake-up status underneath */
+.server-action {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.server-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.server-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.server-status.is-waking .server-dot {
+  background: var(--warning);
+  animation: server-pulse 1.4s ease-in-out infinite;
+}
+
+.server-status.is-ready .server-dot {
+  background: var(--success);
+}
+
+@keyframes server-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .server-status.is-waking .server-dot {
+    animation: none;
+  }
+}
+
 .btn-sm {
   min-height: 36px;
   padding: 6px 10px;

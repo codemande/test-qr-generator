@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import QRCodeStyling from "qr-code-styling";
 import "./App.css";
 
@@ -22,7 +22,8 @@ import {
 import { fieldId, initialValues, QR_TYPE_MAP, QR_TYPES, resolvePayload } from "./lib/qrTypes.js";
 import { capacityError } from "./lib/payloads.js";
 import { scanWarning } from "./lib/color.js";
-import { fetchServerPng, saveBlob, WAKING_MESSAGE_DELAY_MS } from "./lib/api.js";
+import { API_URL, fetchServerPng, saveBlob, WAKING_MESSAGE_DELAY_MS } from "./lib/api.js";
+import { wakeServer } from "./lib/warmup.js";
 import { buildQrPdf, canShareFiles, defaultPaper } from "./lib/exporters.js";
 import {
   buildQrOptions,
@@ -47,6 +48,12 @@ const PAPER = defaultPaper();
 const PAPER_LABEL = PAPER === "letter" ? "Letter" : "A4";
 const PDF_IMAGE_SIZE = 1536;
 
+const SERVER_STATUS_TEXT = {
+  waking: "Server waking up…",
+  ready: "Server ready",
+  offline: "Server asleep: the first request can take up to a minute",
+};
+
 function App() {
   const ids = useId();
 
@@ -59,6 +66,18 @@ function App() {
   const [exportSize, setExportSize] = useState(1024);
   const [busy, setBusy] = useState(null); // "png" | "svg" | "pdf" | "copy" | "share" | "server" | null
   const [waking, setWaking] = useState(false);
+  // Background wake-up of the free-tier backend: "waking" | "ready" | "offline" | "off" (no API configured)
+  const [serverStatus, setServerStatus] = useState(API_URL ? "waking" : "off");
+
+  // Ping /health quietly on load so the API button is warm by the time someone uses it
+  useEffect(() => {
+    if (!API_URL) return undefined;
+    const controller = new AbortController();
+    wakeServer({ apiUrl: API_URL, signal: controller.signal }).then((status) => {
+      if (status !== "aborted") setServerStatus((s) => (s === "ready" ? s : status));
+    });
+    return () => controller.abort();
+  }, []);
   const [notice, setNotice] = useState(null); // { tone: "success" | "error", text }
   // Last PNG rendered for sharing, so a retry after a lost tap permission is instant
   const shareCache = useRef({ key: "", file: null });
@@ -216,6 +235,7 @@ function App() {
     try {
       const blob = await fetchServerPng({ url: data, margin: 4, ecLevel: effectiveEc });
       saveBlob(blob, `${fileName}-plain.png`);
+      setServerStatus("ready");
       setNotice({ tone: "success", text: "Downloaded plain PNG from the API." });
     } catch (err) {
       setNotice({ tone: "error", text: err.message });
@@ -427,16 +447,25 @@ function App() {
                 </div>
                 {/* The API only encodes web links */}
                 {typeId === "url" && (
-                  <button
-                    type="button"
-                    className="btn btn-link"
-                    onClick={handleServerPng}
-                    disabled={busy !== null}
-                    aria-busy={busy === "server"}
-                  >
-                    <ServerIcon />
-                    {busy === "server" ? "Contacting server…" : "Plain black & white PNG via API"}
-                  </button>
+                  <div className="server-action">
+                    <button
+                      type="button"
+                      className="btn btn-link"
+                      onClick={handleServerPng}
+                      disabled={busy !== null}
+                      aria-busy={busy === "server"}
+                      aria-describedby={serverStatus === "off" ? undefined : `${ids}-server-status`}
+                    >
+                      <ServerIcon />
+                      {busy === "server" ? "Contacting server…" : "Plain black & white PNG via API"}
+                    </button>
+                    {serverStatus !== "off" && (
+                      <p id={`${ids}-server-status`} className={`server-status is-${serverStatus}`}>
+                        <span className="server-dot" aria-hidden="true" />
+                        {SERVER_STATUS_TEXT[serverStatus]}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 
