@@ -103,6 +103,7 @@ p {
 
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;
@@ -421,8 +422,164 @@ select {
 }
 
 .input-group .input {
-  padding-left: 40px;
   min-height: 48px;
+}
+
+.input-group.has-adornment .input {
+  padding-left: 40px;
+}
+
+.input-group.has-action .input {
+  padding-right: 48px;
+}
+
+.input-action {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.input-action:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.textarea {
+  display: block;
+  min-height: 0;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.textarea.is-invalid {
+  border-color: var(--danger);
+}
+
+.textarea.is-invalid:focus-visible {
+  box-shadow: 0 0 0 3px var(--danger-soft), 0 0 0 1px var(--danger);
+}
+
+/* Per-type forms */
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.form-note {
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+
+.form-grid > .field {
+  align-content: start;
+}
+
+.form-grid > .check {
+  align-self: start;
+}
+
+.encodes {
+  margin-top: -6px;
+}
+
+.encoded {
+  font-size: 0.8125rem;
+  color: var(--text-3);
+}
+
+.encoded > summary {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.encoded > summary:hover {
+  color: var(--text);
+}
+
+.encoded pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+
+/* QR type selector: two rows of tiles on narrow cards, one row when there is room */
+.area-content {
+  container-type: inline-size;
+}
+
+.type-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container (min-width: 470px) {
+  .type-options {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.type-option {
+  display: block;
+  cursor: pointer;
+}
+
+.type-option-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 58px;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.type-option-body svg {
+  width: 18px;
+  height: 18px;
+}
+
+.type-option:hover .type-option-body {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.type-option input:checked + .type-option-body {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.type-option input:focus-visible + .type-option-body {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .input-adornment {
@@ -1018,6 +1175,14 @@ select {
   .tiles {
     grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   }
+
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid > :not(.is-half) {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (min-width: 640px) {
@@ -1108,6 +1273,7 @@ select {
 
 @media (forced-colors: active) {
   .tile input:checked + .tile-body,
+  .type-option input:checked + .type-option-body,
   .preset[aria-pressed="true"] {
     outline: 2px solid Highlight;
   }

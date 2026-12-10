@@ -1,6 +1,8 @@
 // Option catalog and helpers for qr-code-styling.
 // Every color here is a single flat hex value: gradients are intentionally unsupported.
 
+import { toQrByteString } from "./payloads.js";
+
 export const PREVIEW_SIZE = 320;
 
 export const DOT_STYLES = [
@@ -66,7 +68,8 @@ export function buildQrOptions({ data, style, size = PREVIEW_SIZE, type = "svg" 
     width: size,
     height: size,
     type,
-    data,
+    // UTF-8 bytes, so accents and emoji in text, Wi-Fi names and contacts scan correctly
+    data: toQrByteString(data),
     margin: Math.round(style.margin * scale),
     // A centered logo hides modules, so the strongest error correction is required
     qrOptions: { errorCorrectionLevel: hasLogo ? "H" : style.ecLevel },

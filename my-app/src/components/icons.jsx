@@ -172,3 +172,56 @@ export function ShapeIcon({ kind }) {
     </svg>
   );
 }
+
+export function EyeIcon({ off = false }) {
+  return (
+    <svg {...iconProps} width={18} height={18}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
+
+// Glyphs for each QR content type
+const TYPE_PATHS = {
+  link: (
+    <>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+    </>
+  ),
+  text: <path d="M5 6h14M5 11h14M5 16h9" />,
+  wifi: (
+    <>
+      <path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 15.9a5 5 0 0 1 6.8 0" />
+      <path d="M12 19.5h.01" strokeWidth="2.6" />
+    </>
+  ),
+  contact: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="9" cy="11" r="2.5" />
+      <path d="M5.5 17a3.5 3.5 0 0 1 7 0M15 10h3M15 14h3" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m4 7 8 6 8-6" />
+    </>
+  ),
+  sms: (
+    <>
+      <path d="M20 15a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2Z" />
+      <path d="M8 9h8M8 12.5h5" />
+    </>
+  ),
+  phone: (
+    <path d="M6.6 3.5h2.9l1.5 4.2-2 1.4a11 11 0 0 0 5.9 5.9l1.4-2 4.2 1.5v2.9a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" />
+  ),
+};
+
+export function TypeIcon({ kind }) {
+  return <svg {...iconProps}>{TYPE_PATHS[kind]}</svg>;
+}

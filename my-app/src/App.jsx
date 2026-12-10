@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import QRCodeStyling from "qr-code-styling";
 import "./App.css";
 
@@ -7,16 +7,12 @@ import OptionPicker from "./components/OptionPicker.jsx";
 import ColorField from "./components/ColorField.jsx";
 import LogoPicker from "./components/LogoPicker.jsx";
 import QrPreview from "./components/QrPreview.jsx";
-import {
-  AlertIcon,
-  CopyIcon,
-  DownloadIcon,
-  LinkIcon,
-  ResetIcon,
-  ServerIcon,
-} from "./components/icons.jsx";
+import TypePicker from "./components/TypePicker.jsx";
+import PayloadForm from "./components/PayloadForm.jsx";
+import { AlertIcon, CopyIcon, DownloadIcon, ResetIcon, ServerIcon } from "./components/icons.jsx";
 
-import { fileNameFor, normalizeUrl, validateUrlInput } from "./lib/url.js";
+import { fieldId, initialValues, QR_TYPE_MAP, QR_TYPES, resolvePayload } from "./lib/qrTypes.js";
+import { capacityError } from "./lib/payloads.js";
 import { scanWarning } from "./lib/color.js";
 import { fetchServerPng, saveBlob, WAKING_MESSAGE_DELAY_MS } from "./lib/api.js";
 import {
@@ -38,10 +34,11 @@ const canCopyImage =
 
 function App() {
   const ids = useId();
-  const urlInputRef = useRef(null);
 
-  const [url, setUrl] = useState("");
-  const [touched, setTouched] = useState(false);
+  const [typeId, setTypeId] = useState("url");
+  const [values, setValues] = useState(initialValues);
+  const [touched, setTouched] = useState({}); // { [typeId]: { [field]: true } }
+  const [attempted, setAttempted] = useState({}); // { [typeId]: true } after a blocked export
   const [style, setStyle] = useState(DEFAULT_STYLE);
   const [logoName, setLogoName] = useState("");
   const [exportSize, setExportSize] = useState(1024);
@@ -49,24 +46,48 @@ function App() {
   const [waking, setWaking] = useState(false);
   const [notice, setNotice] = useState(null); // { tone: "success" | "error", text }
 
-  const urlError = validateUrlInput(url);
-  const isValid = urlError === "";
-  const showUrlError = touched && !isValid;
-  const data = isValid ? normalizeUrl(url) : PLACEHOLDER_DATA;
+  const type = QR_TYPE_MAP[typeId];
+  const typeValues = values[typeId];
+  const payload = resolvePayload(typeId, typeValues);
   const hasLogo = Boolean(style.logo);
   const effectiveEc = hasLogo ? "H" : style.ecLevel;
+  // A valid form can still be too long to fit, depending on error correction
+  const tooLong = payload.isValid ? capacityError(payload.data, effectiveEc, { hasLogo }) : "";
+  const isValid = payload.isValid && !tooLong;
+  const data = isValid ? payload.data : PLACEHOLDER_DATA;
+  const fileName = isValid ? payload.fileName : "qr-code";
+  const visibleErrors = new Set(
+    attempted[typeId] ? Object.keys(payload.errors) : Object.keys(touched[typeId] ?? {})
+  );
   const contrastWarning = scanWarning(style.fg, style.bg);
 
   const previewOptions = useMemo(() => buildQrOptions({ data, style }), [data, style]);
 
   const updateStyle = (patch) => setStyle((s) => ({ ...s, ...patch }));
 
-  // Gate every export on a valid URL, and move focus to the problem if there is one
-  const requireValidUrl = () => {
-    if (isValid) return true;
-    setTouched(true);
+  const changeType = (id) => {
+    setTypeId(id);
     setNotice(null);
-    urlInputRef.current?.focus();
+  };
+
+  const setField = (name, value) =>
+    setValues((all) => ({ ...all, [typeId]: { ...all[typeId], [name]: value } }));
+
+  // Like the original URL field: a field shows its error once it is left with something typed
+  const touchField = (name) => {
+    const value = typeValues[name];
+    if (typeof value === "string" && value.trim() === "") return;
+    setTouched((t) => ({ ...t, [typeId]: { ...t[typeId], [name]: true } }));
+  };
+
+  // Gate every export on valid content, and move focus to the first problem
+  const requireValid = () => {
+    if (isValid) return true;
+    setAttempted((a) => ({ ...a, [typeId]: true }));
+    setNotice(null);
+    const visible = type.fields.filter((f) => !f.visible || f.visible(typeValues));
+    const target = visible.find((f) => payload.errors[f.name]) ?? visible[0];
+    document.getElementById(fieldId(ids, typeId, target.name))?.focus();
     return false;
   };
 
@@ -74,12 +95,12 @@ function App() {
     new QRCodeStyling(buildQrOptions({ data, style, size: exportSize, type }));
 
   const handleDownload = async (extension) => {
-    if (busy || !requireValidUrl()) return;
+    if (busy || !requireValid()) return;
     setBusy(extension);
     setNotice(null);
     try {
       const qr = exportInstance(extension === "svg" ? "svg" : "canvas");
-      await qr.download({ name: fileNameFor(data), extension });
+      await qr.download({ name: fileName, extension });
       setNotice({ tone: "success", text: `Downloaded ${extension.toUpperCase()} (${exportSize} × ${exportSize}).` });
     } catch (err) {
       console.error(err);
@@ -90,7 +111,7 @@ function App() {
   };
 
   const handleCopy = async () => {
-    if (busy || !requireValidUrl()) return;
+    if (busy || !requireValid()) return;
     setBusy("copy");
     setNotice(null);
     try {
@@ -109,7 +130,7 @@ function App() {
 
   // Plain black-and-white PNG from the Express API (kept to demonstrate the backend)
   const handleServerPng = async () => {
-    if (busy || !requireValidUrl()) return;
+    if (busy || !requireValid()) return;
     setBusy("server");
     setNotice(null);
     setWaking(false);
@@ -117,7 +138,7 @@ function App() {
     const wakingTimer = setTimeout(() => setWaking(true), WAKING_MESSAGE_DELAY_MS);
     try {
       const blob = await fetchServerPng({ url: data, margin: 4, ecLevel: effectiveEc });
-      saveBlob(blob, `${fileNameFor(data)}-plain.png`);
+      saveBlob(blob, `${fileName}-plain.png`);
       setNotice({ tone: "success", text: "Downloaded plain PNG from the API." });
     } catch (err) {
       setNotice({ tone: "error", text: err.message });
@@ -135,9 +156,11 @@ function App() {
   };
 
   const year = new Date().getFullYear();
-  const previewLabel = isValid
-    ? `QR code preview for ${data}`
-    : "Sample QR code preview. Enter a URL to create your own.";
+  const previewLabel = !isValid
+    ? "Sample QR code preview. Fill in the form to create your own."
+    : typeId === "url"
+      ? `QR code preview for ${data}`
+      : `${type.label} QR code preview`;
 
   return (
     <div className="shell">
@@ -164,69 +187,44 @@ function App() {
         <section className="intro">
           <h1>Design a QR code that fits your brand</h1>
           <p>
-            Paste a link, pick a style, add your logo. Everything renders in your
+            Share a link, Wi-Fi login, contact card and more. Pick a style, add your logo. Everything renders in your
             browser, so the preview updates instantly and your files stay private.
           </p>
         </section>
 
         <div className="layout">
-          {/* 1. Destination */}
+          {/* 1. Content */}
           <section className="card area-content" aria-labelledby={`${ids}-dest`}>
             <div className="card-head">
               <h2 id={`${ids}-dest`} className="card-title">
-                <span className="step">1</span> Destination
+                <span className="step">1</span> Content
               </h2>
             </div>
-            <form
-              className="field"
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleDownload("png");
-              }}
-            >
-              <label className="field-label" htmlFor={`${ids}-url`}>
-                Website URL
-              </label>
-              <div className={`input-group${showUrlError ? " is-invalid" : ""}`}>
-                <span className="input-adornment">
-                  <LinkIcon />
-                </span>
-                <input
-                  ref={urlInputRef}
-                  id={`${ids}-url`}
-                  className="input"
-                  type="text"
-                  inputMode="url"
-                  autoComplete="url"
-                  autoCapitalize="off"
-                  spellCheck="false"
-                  placeholder="example.com"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  onBlur={() => url.trim() && setTouched(true)}
-                  aria-invalid={showUrlError}
-                  aria-describedby={`${ids}-url-hint`}
-                />
-              </div>
-              <p
-                id={`${ids}-url-hint`}
-                className={`field-hint${showUrlError ? " is-error" : ""}`}
-                role={showUrlError ? "alert" : undefined}
-              >
-                {showUrlError ? (
-                  <>
-                    <AlertIcon /> {urlError}
-                  </>
-                ) : isValid ? (
-                  <>
-                    Encodes <span className="mono">{data}</span>
-                  </>
-                ) : (
-                  "We add https:// for you if it's missing."
-                )}
-              </p>
-            </form>
+            <TypePicker types={QR_TYPES} value={typeId} onChange={changeType} />
+            <PayloadForm
+              key={typeId}
+              idPrefix={ids}
+              type={type}
+              values={typeValues}
+              errors={payload.errors}
+              visibleErrors={visibleErrors}
+              formError={tooLong}
+              onChange={setField}
+              onBlur={touchField}
+              onSubmit={() => handleDownload("png")}
+            />
+            {isValid && (
+              typeId === "url" ? (
+                <p className="field-hint encodes">
+                  Encodes <span className="mono">{data}</span>
+                </p>
+              ) : (
+                <details className="encoded">
+                  <summary>Show encoded content</summary>
+                  <pre className="mono">{data}</pre>
+                </details>
+              )
+            )}
           </section>
 
           {/* Preview and export */}
@@ -319,16 +317,19 @@ function App() {
                     </button>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-link"
-                  onClick={handleServerPng}
-                  disabled={busy !== null}
-                  aria-busy={busy === "server"}
-                >
-                  <ServerIcon />
-                  {busy === "server" ? "Contacting server…" : "Plain black & white PNG via API"}
-                </button>
+                {/* The API only encodes web links */}
+                {typeId === "url" && (
+                  <button
+                    type="button"
+                    className="btn btn-link"
+                    onClick={handleServerPng}
+                    disabled={busy !== null}
+                    aria-busy={busy === "server"}
+                  >
+                    <ServerIcon />
+                    {busy === "server" ? "Contacting server…" : "Plain black & white PNG via API"}
+                  </button>
+                )}
               </div>
 
               <div className="status-area" aria-live="polite">
