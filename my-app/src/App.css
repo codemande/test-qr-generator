@@ -125,3 +125,28 @@ footer {
 footer p {
   color: #ccc;
 }
+
+/* Status and error messages */
+.app .status {
+  color: #b7791f;
+  margin: 0 0 10px;
+}
+
+.app .error {
+  color: #c53030;
+  font-weight: bold;
+  margin: 0 0 10px;
+}
+
+.app.dark .error {
+  color: #fc8181;
+}
+
+.app.dark .status {
+  color: #f6e05e;
+}
+
+.app button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
