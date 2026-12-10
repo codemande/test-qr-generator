@@ -10,15 +10,20 @@ import QrPreview from "./components/QrPreview.jsx";
 import TypePicker from "./components/TypePicker.jsx";
 import PayloadForm from "./components/PayloadForm.jsx";
 import HistoryPanel from "./components/HistoryPanel.jsx";
+import BulkPanel from "./components/BulkPanel.jsx";
+import BulkExport from "./components/BulkExport.jsx";
 import useHistory from "./hooks/useHistory.js";
+import useBulk from "./hooks/useBulk.js";
 import {
   AlertIcon,
   CopyIcon,
   DownloadIcon,
   FileIcon,
+  GridIcon,
   ResetIcon,
   ServerIcon,
   ShareIcon,
+  SingleIcon,
 } from "./components/icons.jsx";
 
 import { fieldId, initialValues, QR_TYPE_MAP, QR_TYPES, resolvePayload } from "./lib/qrTypes.js";
@@ -51,6 +56,11 @@ const PAPER = defaultPaper();
 const PAPER_LABEL = PAPER === "letter" ? "Letter" : "A4";
 const PDF_IMAGE_SIZE = 1536;
 
+const MODES = [
+  { id: "single", label: "Single", Icon: SingleIcon },
+  { id: "bulk", label: "Bulk from CSV", Icon: GridIcon },
+];
+
 const SERVER_STATUS_TEXT = {
   waking: "Server waking up…",
   ready: "Server ready",
@@ -60,6 +70,7 @@ const SERVER_STATUS_TEXT = {
 function App() {
   const ids = useId();
 
+  const [mode, setMode] = useState("single"); // "single" | "bulk"
   const [typeId, setTypeId] = useState("url");
   const [values, setValues] = useState(initialValues);
   const [touched, setTouched] = useState({}); // { [typeId]: { [field]: true } }
@@ -103,7 +114,14 @@ function App() {
   );
   const contrastWarning = scanWarning(style.fg, style.bg);
 
-  const previewOptions = useMemo(() => buildQrOptions({ data, style }), [data, style]);
+  // Bulk mode previews the first valid row of the CSV with the current design
+  const bulk = useBulk({ style });
+  const isBulk = mode === "bulk";
+  const firstJob = bulk.result?.jobs[0];
+  const previewLive = isBulk ? Boolean(firstJob) : isValid;
+  const previewData = isBulk ? (firstJob?.data ?? PLACEHOLDER_DATA) : data;
+
+  const previewOptions = useMemo(() => buildQrOptions({ data: previewData, style }), [previewData, style]);
 
   const updateStyle = (patch) => setStyle((s) => ({ ...s, ...patch }));
 
@@ -312,7 +330,11 @@ function App() {
         : "";
 
   const year = new Date().getFullYear();
-  const previewLabel = !isValid
+  const previewLabel = isBulk
+    ? firstJob
+      ? `Preview of the first code in the batch, ${firstJob.fileName}`
+      : "Sample QR code preview. Load a CSV to preview your codes."
+    : !isValid
     ? "Sample QR code preview. Fill in the form to create your own."
     : typeId === "url"
       ? `QR code preview for ${data}`
@@ -355,31 +377,59 @@ function App() {
               <h2 id={`${ids}-dest`} className="card-title">
                 <span className="step">1</span> Content
               </h2>
+              <fieldset className="mode-switch" disabled={Boolean(bulk.progress)}>
+                <legend className="visually-hidden">How many codes</legend>
+                {MODES.map((m) => (
+                  <label key={m.id} className="mode-option">
+                    <input
+                      type="radio"
+                      className="visually-hidden"
+                      name={`${ids}-mode`}
+                      value={m.id}
+                      checked={mode === m.id}
+                      onChange={() => {
+                        setMode(m.id);
+                        setNotice(null);
+                      }}
+                    />
+                    <span className="mode-option-body">
+                      <m.Icon />
+                      {m.label}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
             </div>
-            <TypePicker types={QR_TYPES} value={typeId} onChange={changeType} />
-            <PayloadForm
-              key={typeId}
-              idPrefix={ids}
-              type={type}
-              values={typeValues}
-              errors={payload.errors}
-              visibleErrors={visibleErrors}
-              formError={tooLong}
-              onChange={setField}
-              onBlur={touchField}
-              onSubmit={() => handleDownload("png")}
-            />
-            {isValid && (
-              typeId === "url" ? (
-                <p className="field-hint encodes">
-                  Encodes <span className="mono">{data}</span>
-                </p>
-              ) : (
-                <details className="encoded">
-                  <summary>Show encoded content</summary>
-                  <pre className="mono">{data}</pre>
-                </details>
-              )
+            {isBulk ? (
+              <BulkPanel bulk={bulk} style={style} />
+            ) : (
+              <>
+                <TypePicker types={QR_TYPES} value={typeId} onChange={changeType} />
+                <PayloadForm
+                  key={typeId}
+                  idPrefix={ids}
+                  type={type}
+                  values={typeValues}
+                  errors={payload.errors}
+                  visibleErrors={visibleErrors}
+                  formError={tooLong}
+                  onChange={setField}
+                  onBlur={touchField}
+                  onSubmit={() => handleDownload("png")}
+                />
+                {isValid && (
+                  typeId === "url" ? (
+                    <p className="field-hint encodes">
+                      Encodes <span className="mono">{data}</span>
+                    </p>
+                  ) : (
+                    <details className="encoded">
+                      <summary>Show encoded content</summary>
+                      <pre className="mono">{data}</pre>
+                    </details>
+                  )
+                )}
+              </>
             )}
           </section>
 
@@ -390,12 +440,12 @@ function App() {
                 <h2 id={`${ids}-preview`} className="card-title">
                   Preview
                 </h2>
-                <span className={`badge${isValid ? " is-live" : ""}`}>
-                  {isValid ? "Ready" : "Sample"}
+                <span className={`badge${previewLive ? " is-live" : ""}`}>
+                  {isBulk ? (firstJob ? `Row ${firstJob.line}` : "Sample") : isValid ? "Ready" : "Sample"}
                 </span>
               </div>
 
-              <div className={`stage${isValid ? "" : " is-sample"}`}>
+              <div className={`stage${previewLive ? "" : " is-sample"}`}>
                 <QrPreview options={previewOptions} label={previewLabel} />
               </div>
 
@@ -438,104 +488,110 @@ function App() {
                 </select>
               </div>
 
-              <div className="actions">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-block"
-                  onClick={() => handleDownload("png")}
-                  disabled={busy !== null}
-                  aria-busy={busy === "png"}
-                >
-                  <DownloadIcon />
-                  {busy === "png" ? "Preparing PNG…" : "Download PNG"}
-                </button>
-                <div className="actions-row">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => handleDownload("svg")}
-                    disabled={busy !== null}
-                    aria-busy={busy === "svg"}
-                  >
-                    <DownloadIcon />
-                    {busy === "svg" ? "Preparing…" : "SVG"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handlePdf}
-                    disabled={busy !== null}
-                    aria-busy={busy === "pdf"}
-                    aria-label={busy === "pdf" ? undefined : `Download PDF, ${PAPER_LABEL} page`}
-                  >
-                    <FileIcon />
-                    {busy === "pdf" ? "Preparing…" : "PDF"}
-                  </button>
-                  {canCopyImage && (
+              {isBulk ? (
+                <BulkExport bulk={bulk} exportSize={exportSize} />
+              ) : (
+                <>
+                  <div className="actions">
                     <button
                       type="button"
-                      className="btn btn-secondary"
-                      onClick={handleCopy}
+                      className="btn btn-primary btn-block"
+                      onClick={() => handleDownload("png")}
                       disabled={busy !== null}
-                      aria-busy={busy === "copy"}
+                      aria-busy={busy === "png"}
                     >
-                      <CopyIcon />
-                      {busy === "copy" ? "Copying…" : "Copy"}
+                      <DownloadIcon />
+                      {busy === "png" ? "Preparing PNG…" : "Download PNG"}
                     </button>
-                  )}
-                  {canShare && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={handleShare}
-                      disabled={busy !== null}
-                      aria-busy={busy === "share"}
-                    >
-                      <ShareIcon />
-                      {busy === "share" ? "Opening…" : "Share"}
-                    </button>
-                  )}
-                </div>
-                {/* The API only encodes web links */}
-                {typeId === "url" && (
-                  <div className="server-action">
-                    <button
-                      type="button"
-                      className="btn btn-link"
-                      onClick={handleServerPng}
-                      disabled={busy !== null}
-                      aria-busy={busy === "server"}
-                      aria-describedby={serverStatus === "off" ? undefined : `${ids}-server-status`}
-                    >
-                      <ServerIcon />
-                      {busy === "server" ? "Contacting server…" : "Plain black & white PNG via API"}
-                    </button>
-                    {serverStatus !== "off" && (
-                      <p id={`${ids}-server-status`} className={`server-status is-${serverStatus}`}>
-                        <span className="server-dot" aria-hidden="true" />
-                        {SERVER_STATUS_TEXT[serverStatus]}
+                    <div className="actions-row">
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => handleDownload("svg")}
+                        disabled={busy !== null}
+                        aria-busy={busy === "svg"}
+                      >
+                        <DownloadIcon />
+                        {busy === "svg" ? "Preparing…" : "SVG"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={handlePdf}
+                        disabled={busy !== null}
+                        aria-busy={busy === "pdf"}
+                        aria-label={busy === "pdf" ? undefined : `Download PDF, ${PAPER_LABEL} page`}
+                      >
+                        <FileIcon />
+                        {busy === "pdf" ? "Preparing…" : "PDF"}
+                      </button>
+                      {canCopyImage && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={handleCopy}
+                          disabled={busy !== null}
+                          aria-busy={busy === "copy"}
+                        >
+                          <CopyIcon />
+                          {busy === "copy" ? "Copying…" : "Copy"}
+                        </button>
+                      )}
+                      {canShare && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={handleShare}
+                          disabled={busy !== null}
+                          aria-busy={busy === "share"}
+                        >
+                          <ShareIcon />
+                          {busy === "share" ? "Opening…" : "Share"}
+                        </button>
+                      )}
+                    </div>
+                    {/* The API only encodes web links */}
+                    {typeId === "url" && (
+                      <div className="server-action">
+                        <button
+                          type="button"
+                          className="btn btn-link"
+                          onClick={handleServerPng}
+                          disabled={busy !== null}
+                          aria-busy={busy === "server"}
+                          aria-describedby={serverStatus === "off" ? undefined : `${ids}-server-status`}
+                        >
+                          <ServerIcon />
+                          {busy === "server" ? "Contacting server…" : "Plain black & white PNG via API"}
+                        </button>
+                        {serverStatus !== "off" && (
+                          <p id={`${ids}-server-status`} className={`server-status is-${serverStatus}`}>
+                            <span className="server-dot" aria-hidden="true" />
+                            {SERVER_STATUS_TEXT[serverStatus]}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="status-area" aria-live="polite">
+                    {waking && (
+                      <p className="callout callout-info">
+                        Waking up the server (free hosting sleeps when idle). The first
+                        request can take up to a minute.
+                      </p>
+                    )}
+                    {notice && (
+                      <p
+                        className={`callout ${notice.tone === "error" ? "callout-error" : "callout-success"}`}
+                        role={notice.tone === "error" ? "alert" : undefined}
+                      >
+                        {notice.text}
                       </p>
                     )}
                   </div>
-                )}
-              </div>
-
-              <div className="status-area" aria-live="polite">
-                {waking && (
-                  <p className="callout callout-info">
-                    Waking up the server (free hosting sleeps when idle). The first
-                    request can take up to a minute.
-                  </p>
-                )}
-                {notice && (
-                  <p
-                    className={`callout ${notice.tone === "error" ? "callout-error" : "callout-success"}`}
-                    role={notice.tone === "error" ? "alert" : undefined}
-                  >
-                    {notice.text}
-                  </p>
-                )}
-              </div>
+                </>
+              )}
             </div>
           </aside>
 
