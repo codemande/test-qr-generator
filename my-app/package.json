@@ -1,7 +1,9 @@
 {
-  "name": "my-app",
+  "name": "qr-studio-web",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "QR Studio frontend: branded QR codes made in the browser",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,8 +23,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.33.0",
-    "@types/react": "^19.1.10",
-    "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^5.0.0",
     "eslint": "^9.33.0",
     "eslint-plugin-react-hooks": "^5.2.0",

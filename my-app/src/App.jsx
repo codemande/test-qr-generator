@@ -875,7 +875,7 @@ function App() {
       </main>
 
       <footer className="footer">
-        <p>&copy; {year} Codemande Tech</p>
+        <p>&copy; {year} JasontheUgoh</p>
       </footer>
     </div>
   );

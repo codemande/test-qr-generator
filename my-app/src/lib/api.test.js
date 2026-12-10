@@ -57,10 +57,48 @@ describe("fetchServerPng", () => {
     );
   });
 
+  it("turns a 429 into a friendly message that uses Retry-After", async () => {
+    const { fetchServerPng } = await loadApi();
+    const limited = (headers) =>
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: "Too many requests." }), { status: 429, headers })
+      );
+    await expect(
+      fetchServerPng({ url: "x", margin: 4, ecLevel: "M", fetchImpl: limited({ "Retry-After": "540" }) })
+    ).rejects.toThrow("You've made a lot of requests in a short time. Please try again in about 9 minutes.");
+    await expect(
+      fetchServerPng({ url: "x", margin: 4, ecLevel: "M", fetchImpl: limited({}) })
+    ).rejects.toThrow("Please try again in a few minutes.");
+  });
+
   it("refuses to run without VITE_API_URL", async () => {
     const { fetchServerPng } = await loadApi("");
     await expect(fetchServerPng({ url: "x", margin: 4, ecLevel: "M", fetchImpl: vi.fn() })).rejects.toThrow(
       /not configured/
     );
+  });
+});
+
+describe("parseRetryAfter and rateLimitMessage", () => {
+  const now = Date.parse("2026-01-01T00:00:00Z");
+
+  it("reads delta-seconds and HTTP dates", async () => {
+    const { parseRetryAfter } = await loadApi();
+    expect(parseRetryAfter("30")).toBe(30);
+    expect(parseRetryAfter(" 0 ")).toBe(0);
+    expect(parseRetryAfter("Thu, 01 Jan 2026 00:02:00 GMT", now)).toBe(120);
+    expect(parseRetryAfter("Wed, 31 Dec 2025 23:00:00 GMT", now)).toBe(0);
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter("")).toBeNull();
+    expect(parseRetryAfter("soon")).toBeNull();
+  });
+
+  it("describes the wait in plain words", async () => {
+    const { rateLimitMessage } = await loadApi();
+    expect(rateLimitMessage("1")).toMatch(/about a second\.$/);
+    expect(rateLimitMessage("45")).toMatch(/about 45 seconds\.$/);
+    expect(rateLimitMessage("60")).toMatch(/about a minute\.$/);
+    expect(rateLimitMessage("61")).toMatch(/about 2 minutes\.$/);
+    expect(rateLimitMessage(null)).toMatch(/a few minutes\.$/);
   });
 });
