@@ -305,3 +305,78 @@ export function CloseIcon() {
     </svg>
   );
 }
+
+export function CameraIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </svg>
+  );
+}
+
+export function CameraOffIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M9.5 4h5L16 6h2a2 2 0 0 1 2 2v8.5M20 20H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2" />
+      <path d="M9.8 10.8a3.5 3.5 0 0 0 4.9 4.9M3 3l18 18" />
+    </svg>
+  );
+}
+
+// Viewfinder corners around a code: the Scan mode
+export function ScanIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+      <path d="M4 12h16" />
+    </svg>
+  );
+}
+
+// A small QR glyph: the Create mode
+export function QrIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="4" y="4" width="6" height="6" rx="1" />
+      <rect x="14" y="4" width="6" height="6" rx="1" />
+      <rect x="4" y="14" width="6" height="6" rx="1" />
+      <path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h.01M18 14h2" />
+    </svg>
+  );
+}
+
+export function ExternalIcon() {
+  return (
+    <svg {...iconProps} width={18} height={18}>
+      <path d="M14 4h6v6M20 4l-9 9" />
+      <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+    </svg>
+  );
+}
+
+export function SwitchCameraIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+      <path d="M9 12a3 3 0 0 1 5.2-2M15 14a3 3 0 0 1-5.2 2M14.5 8v2.2h-2.2M9.5 18v-2.2h2.2" />
+    </svg>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <svg {...iconProps} width={18} height={18}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+export function EditIcon() {
+  return (
+    <svg {...iconProps} width={18} height={18}>
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  );
+}

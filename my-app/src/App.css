@@ -1862,3 +1862,353 @@ select {
 .field-hint.truncate {
   display: block;
 }
+
+/* ==========================================================================
+   Create / Scan switch and Scan mode
+   ========================================================================== */
+
+.view-switch {
+  margin-top: 20px;
+}
+
+.view-switch .mode-option-body {
+  min-height: 40px;
+  padding: 6px 18px;
+  font-size: 0.9375rem;
+}
+
+.view-switch .mode-option-body svg {
+  width: 18px;
+  height: 18px;
+}
+
+.scan-loading {
+  color: var(--text-3);
+  font-size: 0.9375rem;
+}
+
+.scan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.scan-inputs {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* Viewfinder: a square on phones, wider on large screens */
+.viewfinder {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  max-height: 70vh;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.viewfinder.is-live {
+  background: #000000;
+  border-color: #000000;
+}
+
+.viewfinder-video {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+
+.viewfinder.is-live .viewfinder-video {
+  visibility: visible;
+}
+
+/* Four flat corner brackets marking where to hold the code */
+.viewfinder-frame {
+  grid-area: 1 / 1;
+  place-self: center;
+  position: relative;
+  width: min(64%, 320px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+}
+
+.viewfinder-frame span {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 0 solid #ffffff;
+}
+
+.viewfinder-frame span:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-top-width: 4px;
+  border-left-width: 4px;
+  border-top-left-radius: 12px;
+}
+
+.viewfinder-frame span:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-top-width: 4px;
+  border-right-width: 4px;
+  border-top-right-radius: 12px;
+}
+
+.viewfinder-frame span:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 4px;
+  border-left-width: 4px;
+  border-bottom-left-radius: 12px;
+}
+
+.viewfinder-frame span:nth-child(4) {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 4px;
+  border-right-width: 4px;
+  border-bottom-right-radius: 12px;
+}
+
+.viewfinder-placeholder {
+  grid-area: 1 / 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+.viewfinder-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.viewfinder-placeholder.is-problem .viewfinder-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.viewfinder-title {
+  font-weight: 650;
+  font-size: 1rem;
+}
+
+.viewfinder-text {
+  max-width: 38ch;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
+.viewfinder-placeholder .btn {
+  margin-top: 8px;
+}
+
+.scan-live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.scan-result,
+.scan-empty {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.scan-empty {
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 12px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  color: var(--text-2);
+}
+
+.scan-empty-icon,
+.scan-kind-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scan-empty-icon {
+  margin-bottom: 4px;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+.scan-result-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.scan-result-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  border-radius: 4px;
+}
+
+.scan-result-title:focus {
+  outline: none;
+}
+
+.scan-result-title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.scan-source {
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.scan-host {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.scan-host-label {
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The full content, so people see exactly what they are about to open or copy */
+.scan-value {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.scan-multiline {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scan-specs {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.scan-specs dd {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.scan-secret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.scan-secret .btn {
+  min-height: 32px;
+}
+
+.scan-actions,
+.scan-followup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scan-actions .btn {
+  flex: 1 1 160px;
+}
+
+.scan-followup {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.scan-followup .btn-secondary {
+  flex: 1 1 200px;
+}
+
+@media (min-width: 560px) {
+  .viewfinder {
+    aspect-ratio: 4 / 3;
+  }
+
+  .scan-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .scan-layout {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .scan-result-card {
+    position: sticky;
+    top: 84px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .scan-layout {
+    grid-template-columns: minmax(0, 1fr) 440px;
+    gap: 32px;
+  }
+}
+
+@media (forced-colors: active) {
+  .viewfinder-frame {
+    outline: 3px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+.btn-inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import QRCodeStyling from "qr-code-styling";
 import "./App.css";
 
@@ -12,6 +12,7 @@ import PayloadForm from "./components/PayloadForm.jsx";
 import HistoryPanel from "./components/HistoryPanel.jsx";
 import BulkPanel from "./components/BulkPanel.jsx";
 import BulkExport from "./components/BulkExport.jsx";
+import LazyBoundary from "./components/LazyBoundary.jsx";
 import useHistory from "./hooks/useHistory.js";
 import useBulk from "./hooks/useBulk.js";
 import {
@@ -20,7 +21,9 @@ import {
   DownloadIcon,
   FileIcon,
   GridIcon,
+  QrIcon,
   ResetIcon,
+  ScanIcon,
   ServerIcon,
   ShareIcon,
   SingleIcon,
@@ -56,6 +59,16 @@ const PAPER = defaultPaper();
 const PAPER_LABEL = PAPER === "letter" ? "Letter" : "A4";
 const PDF_IMAGE_SIZE = 1536;
 
+// Scan mode (camera, image decoding, payload parsing) is its own chunk, loaded on first use
+const ScanView = lazy(() => import("./components/ScanView.jsx"));
+
+const VIEWS = [
+  { id: "create", label: "Create", Icon: QrIcon },
+  { id: "scan", label: "Scan", Icon: ScanIcon },
+];
+
+const viewFromHash = () => (typeof window !== "undefined" && window.location.hash === "#scan" ? "scan" : "create");
+
 const MODES = [
   { id: "single", label: "Single", Icon: SingleIcon },
   { id: "bulk", label: "Bulk from CSV", Icon: GridIcon },
@@ -70,6 +83,7 @@ const SERVER_STATUS_TEXT = {
 function App() {
   const ids = useId();
 
+  const [view, setView] = useState(viewFromHash); // "create" | "scan"
   const [mode, setMode] = useState("single"); // "single" | "bulk"
   const [typeId, setTypeId] = useState("url");
   const [values, setValues] = useState(initialValues);
@@ -93,6 +107,19 @@ function App() {
     return () => controller.abort();
   }, []);
   const [notice, setNotice] = useState(null); // { tone: "success" | "error", text }
+
+  // #scan in the address opens Scan mode, so it can be bookmarked or linked
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.hash = view === "scan" ? "scan" : "";
+    window.history.replaceState(window.history.state, "", url.href.replace(/#$/, ""));
+  }, [view]);
+
+  useEffect(() => {
+    const onHash = () => setView(viewFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const history = useHistory();
   // Field to focus once a restored design has rendered: { typeId, name }
   const [focusRequest, setFocusRequest] = useState(null);
@@ -315,6 +342,28 @@ function App() {
     setFocusRequest(null);
   }, [focusRequest, ids]);
 
+  // A scanned code fills the matching generator form, ready to restyle
+  const loadScanned = ({ typeId: scannedType, values: scanned }) => {
+    const target = QR_TYPE_MAP[scannedType];
+    const loaded = { ...target.defaults, ...scanned };
+    setView("create");
+    setMode("single");
+    setTypeId(scannedType);
+    setValues((all) => ({ ...all, [scannedType]: loaded }));
+    // Show problems straight away for anything filled in, such as a Wi-Fi password the form rejects
+    setTouched((t) => ({
+      ...t,
+      [scannedType]: Object.fromEntries(
+        Object.entries(loaded)
+          .filter(([, v]) => typeof v === "string" && v.trim() !== "")
+          .map(([k]) => [k, true])
+      ),
+    }));
+    setAttempted((a) => ({ ...a, [scannedType]: false }));
+    setNotice({ tone: "success", text: `Loaded the scanned code into the ${target.label} form. Check it, then style and export it.` });
+    setFocusRequest({ typeId: scannedType, name: target.fields[0].name });
+  };
+
   const resetStyle = () => {
     setStyle(DEFAULT_STYLE);
     setLogoName("");
@@ -363,13 +412,54 @@ function App() {
 
       <main id="main" className="main" tabIndex={-1}>
         <section className="intro">
-          <h1>Design a QR code that fits your brand</h1>
-          <p>
-            Share a link, Wi-Fi login, contact card and more. Pick a style, add your logo. Everything renders in your
-            browser, so the preview updates instantly and your files stay private.
-          </p>
+          {view === "scan" ? (
+            <>
+              <h1>Scan a QR code</h1>
+              <p>
+                Use your camera or an image to see what a code contains before you act on it. Codes are read in your
+                browser, so nothing is uploaded.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1>Design a QR code that fits your brand</h1>
+              <p>
+                Share a link, Wi-Fi login, contact card and more. Pick a style, add your logo. Everything renders in your
+                browser, so the preview updates instantly and your files stay private.
+              </p>
+            </>
+          )}
+          <fieldset className="mode-switch view-switch" disabled={Boolean(bulk.progress)}>
+            <legend className="visually-hidden">Create or scan</legend>
+            {VIEWS.map((v) => (
+              <label key={v.id} className="mode-option">
+                <input
+                  type="radio"
+                  className="visually-hidden"
+                  name={`${ids}-view`}
+                  value={v.id}
+                  checked={view === v.id}
+                  onChange={() => {
+                    setView(v.id);
+                    setNotice(null);
+                  }}
+                />
+                <span className="mode-option-body">
+                  <v.Icon />
+                  {v.label}
+                </span>
+              </label>
+            ))}
+          </fieldset>
         </section>
 
+        {view === "scan" ? (
+          <LazyBoundary what="The scanner">
+            <Suspense fallback={<p className="scan-loading" role="status">Loading the scanner…</p>}>
+              <ScanView onLoad={loadScanned} />
+            </Suspense>
+          </LazyBoundary>
+        ) : (
         <div className="layout">
           {/* 1. Content */}
           <section className="card area-content" aria-labelledby={`${ids}-dest`}>
@@ -768,6 +858,7 @@ function App() {
             />
           </div>
         </div>
+        )}
       </main>
 
       <footer className="footer">
