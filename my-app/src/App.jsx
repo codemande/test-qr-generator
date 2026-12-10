@@ -13,6 +13,7 @@ import HistoryPanel from "./components/HistoryPanel.jsx";
 import BulkPanel from "./components/BulkPanel.jsx";
 import BulkExport from "./components/BulkExport.jsx";
 import LazyBoundary from "./components/LazyBoundary.jsx";
+import QrLoader, { QrLoaderMark } from "./components/QrLoader.jsx";
 import useHistory from "./hooks/useHistory.js";
 import useBulk from "./hooks/useBulk.js";
 import {
@@ -455,7 +456,7 @@ function App() {
 
         {view === "scan" ? (
           <LazyBoundary what="The scanner">
-            <Suspense fallback={<p className="scan-loading" role="status">Loading the scanner…</p>}>
+            <Suspense fallback={<QrLoader live className="is-page" label="Loading the scanner…" />}>
               <ScanView onLoad={loadScanned} />
             </Suspense>
           </LazyBoundary>
@@ -537,6 +538,19 @@ function App() {
 
               <div className={`stage${previewLive ? "" : " is-sample"}`}>
                 <QrPreview options={previewOptions} label={previewLabel} />
+                {/* Always present, so screen readers hear the loader's message when it appears */}
+                <div className={`stage-overlay${busy === "server" ? " is-active" : ""}`} aria-live="polite">
+                  {busy === "server" && (
+                    <QrLoader
+                      label={waking ? "Waking up the server…" : "Contacting the server…"}
+                      detail={
+                        waking
+                          ? "Free hosting sleeps when idle, so the first request can take up to a minute."
+                          : "Making a plain black and white PNG."
+                      }
+                    />
+                  )}
+                </div>
               </div>
 
               <dl className="specs">
@@ -582,12 +596,13 @@ function App() {
                 <BulkExport bulk={bulk} exportSize={exportSize} />
               ) : (
                 <>
+                  {/* aria-disabled, not disabled, while busy: the pressed button keeps keyboard focus */}
                   <div className="actions">
                     <button
                       type="button"
                       className="btn btn-primary btn-block"
                       onClick={() => handleDownload("png")}
-                      disabled={busy !== null}
+                      aria-disabled={busy !== null}
                       aria-busy={busy === "png"}
                     >
                       <DownloadIcon />
@@ -598,7 +613,7 @@ function App() {
                         type="button"
                         className="btn btn-secondary"
                         onClick={() => handleDownload("svg")}
-                        disabled={busy !== null}
+                        aria-disabled={busy !== null}
                         aria-busy={busy === "svg"}
                       >
                         <DownloadIcon />
@@ -608,7 +623,7 @@ function App() {
                         type="button"
                         className="btn btn-secondary"
                         onClick={handlePdf}
-                        disabled={busy !== null}
+                        aria-disabled={busy !== null}
                         aria-busy={busy === "pdf"}
                         aria-label={busy === "pdf" ? undefined : `Download PDF, ${PAPER_LABEL} page`}
                       >
@@ -620,7 +635,7 @@ function App() {
                           type="button"
                           className="btn btn-secondary"
                           onClick={handleCopy}
-                          disabled={busy !== null}
+                          aria-disabled={busy !== null}
                           aria-busy={busy === "copy"}
                         >
                           <CopyIcon />
@@ -632,7 +647,7 @@ function App() {
                           type="button"
                           className="btn btn-secondary"
                           onClick={handleShare}
-                          disabled={busy !== null}
+                          aria-disabled={busy !== null}
                           aria-busy={busy === "share"}
                         >
                           <ShareIcon />
@@ -647,7 +662,7 @@ function App() {
                           type="button"
                           className="btn btn-link"
                           onClick={handleServerPng}
-                          disabled={busy !== null}
+                          aria-disabled={busy !== null}
                           aria-busy={busy === "server"}
                           aria-describedby={serverStatus === "off" ? undefined : `${ids}-server-status`}
                         >
@@ -656,7 +671,11 @@ function App() {
                         </button>
                         {serverStatus !== "off" && (
                           <p id={`${ids}-server-status`} className={`server-status is-${serverStatus}`}>
-                            <span className="server-dot" aria-hidden="true" />
+                            {serverStatus === "waking" ? (
+                              <QrLoaderMark size="sm" />
+                            ) : (
+                              <span className="server-dot" aria-hidden="true" />
+                            )}
                             {SERVER_STATUS_TEXT[serverStatus]}
                           </p>
                         )}
@@ -665,12 +684,6 @@ function App() {
                   </div>
 
                   <div className="status-area" aria-live="polite">
-                    {waking && (
-                      <p className="callout callout-info">
-                        Waking up the server (free hosting sleeps when idle). The first
-                        request can take up to a minute.
-                      </p>
-                    )}
                     {notice && (
                       <p
                         className={`callout ${notice.tone === "error" ? "callout-error" : "callout-success"}`}

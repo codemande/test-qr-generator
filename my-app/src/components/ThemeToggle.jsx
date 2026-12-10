@@ -1,31 +1,58 @@
 import { useEffect, useState } from "react";
 import { MoonIcon, SunIcon } from "./icons.jsx";
 
-const STORAGE_KEY = "qr-studio-theme";
+const THEME_STORAGE_KEY = "qr-studio-theme";
+const THEME_COLORS = { light: "#f6f7f9", dark: "#0b0d12" };
+
+const systemQuery = () => window.matchMedia?.("(prefers-color-scheme: dark)");
+
+function savedTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === "light" || saved === "dark" ? saved : null;
+  } catch {
+    return null; // storage can be unavailable (private mode)
+  }
+}
 
 function initialTheme() {
   // index.html sets data-theme before first paint; fall back to the OS setting
   const preset = document.documentElement.dataset.theme;
   if (preset === "dark" || preset === "light") return preset;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return systemQuery()?.matches ? "dark" : "light";
 }
 
+/**
+ * Follows the system theme until the visitor picks one; that choice is remembered
+ * in localStorage and wins from then on.
+ */
 export default function ThemeToggle() {
   const [theme, setTheme] = useState(initialTheme);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      "content",
-      theme === "dark" ? "#0b0d12" : "#f6f7f9"
-    );
+    // Both theme-color tags (light and dark media) follow the theme in use
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute("content", THEME_COLORS[theme]);
+    });
   }, [theme]);
+
+  // Track live OS changes (such as automatic dark mode at sunset) while no choice is saved
+  useEffect(() => {
+    const query = systemQuery();
+    if (!query) return undefined;
+    const onChange = (e) => {
+      if (!savedTheme()) setTheme(e.matches ? "dark" : "light");
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const toggle = () => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       // storage can be unavailable (private mode); the toggle still works
     }

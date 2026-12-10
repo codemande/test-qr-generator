@@ -939,7 +939,8 @@ select {
   transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -953,7 +954,7 @@ select {
   color: var(--on-accent);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--accent-hover);
 }
 
@@ -963,7 +964,7 @@ select {
   color: var(--text);
 }
 
-.btn-secondary:hover:not(:disabled) {
+.btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--surface-2);
 }
 
@@ -972,7 +973,7 @@ select {
   color: var(--text-2);
 }
 
-.btn-ghost:hover:not(:disabled) {
+.btn-ghost:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--surface-2);
   color: var(--text);
 }
@@ -986,7 +987,7 @@ select {
   font-size: 0.875rem;
 }
 
-.btn-link:hover:not(:disabled) {
+.btn-link:hover:not(:disabled):not([aria-disabled="true"]) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1085,6 +1086,7 @@ select {
 }
 
 .stage {
+  position: relative;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -1113,6 +1115,35 @@ select {
 
 .stage.is-sample .qr-canvas {
   opacity: 0.35;
+}
+
+/* Centered loader over the preview while the API works (solid fill, no blur or gradient) */
+.stage-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--surface-2);
+}
+
+.stage-overlay.is-active {
+  display: grid;
+  animation: stage-overlay-in 0.2s var(--ease);
+}
+
+@keyframes stage-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Full-width loader for a lazily loaded view, such as Scan */
+.qr-loader.is-page {
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .specs {
@@ -1882,11 +1913,6 @@ select {
   height: 18px;
 }
 
-.scan-loading {
-  color: var(--text-3);
-  font-size: 0.9375rem;
-}
-
 .scan-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2211,4 +2237,49 @@ select {
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* ==========================================================================
+   Touch: every control at least 44 x 44 px on coarse pointers (WCAG 2.5.5)
+   ========================================================================== */
+
+@media (pointer: coarse) {
+  .skip-link,
+  .brand,
+  .btn,
+  .btn-sm,
+  .btn-link,
+  .mode-option-body,
+  .view-switch .mode-option-body,
+  .type-option-body,
+  .type-options-2 .type-option-body,
+  .history-actions .btn-icon,
+  .scan-secret .btn,
+  .encoded > summary,
+  .disclosure > summary {
+    min-height: 44px;
+  }
+
+  .skip-link,
+  .brand,
+  .encoded > summary {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .btn-icon,
+  .history-actions .btn-icon {
+    width: 44px;
+    min-width: 44px;
+  }
+
+  .color-swatch,
+  .color-hex,
+  .range {
+    height: 44px;
+  }
+
+  .color-swatch {
+    width: 44px;
+  }
 }
