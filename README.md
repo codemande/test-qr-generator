@@ -7,7 +7,7 @@
 [![CI](https://github.com/codemande/test-qr-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/codemande/test-qr-generator/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**[Live demo](https://test-qr-generator.vercel.app/)** · **[Source on GitHub](https://github.com/codemande/test-qr-generator)**
+**[Live demo](https://test-qr-generator.vercel.app/)** · **[Source on GitHub](https://github.com/codemande/test-qr-generator)** · **[Video walkthrough](https://youtu.be/qychZBPx8pI)**
 
 </div>
 
